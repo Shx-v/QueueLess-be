@@ -1,0 +1,13 @@
+# Keep secrets and local artefacts out of the build context
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+node_modules
+dist
+npm-debug.log*
+*.log
+Dockerfile
+.dockerignore
+README.md

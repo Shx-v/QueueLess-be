@@ -2,6 +2,7 @@
 // go through requireOrgRole, which also checks the caller's membership in it.
 
 import { Router, type Request } from 'express'
+import mongoose from 'mongoose'
 import { z } from 'zod'
 import { objectId, parse } from '../lib/http.ts'
 import { optionalAuth, requireAuth, requireOrgRole, requirePlatformRole } from './auth/auth.middleware.ts'
@@ -22,8 +23,10 @@ const actor = (req: Request): queue.Actor => ({ userId: req.auth!.sub, name: req
 const staff = requireOrgRole('ST', 'OA')
 const orgAdmin = requireOrgRole('OA')
 
+/** Liveness and readiness for the container: 503 until MongoDB is connected */
 router.get('/health', (_req, res) => {
-  res.json({ ok: true })
+  const db = mongoose.connection.readyState === 1
+  res.status(db ? 200 : 503).json({ ok: db })
 })
 
 router.use('/auth', authRouter)

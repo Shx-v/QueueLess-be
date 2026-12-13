@@ -1,0 +1,36 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repo.
+# Values marked sync: false are asked for once, when the Blueprint is first
+# created; they are never stored here. Spec: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: queueless-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # free: sleeps after 15 min idle (about a minute to wake). For always-on,
+    # pick a paid instance type such as 0.5c-512mb.
+    plan: free
+    # Can't be changed later. Pick the one closest to your Atlas cluster:
+    # oregon, ohio, virginia, frankfurt or singapore.
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true # random 256-bit value, made once and kept
+      - key: TRUST_PROXY
+        value: "1" # Render's load balancer
+      - key: MONGODB_DB
+        value: queueless
+      - key: MONGODB_URI
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false # http://localhost:5173 while the web app runs locally; later its deployed URL
+      - key: GOOGLE_CLIENT_ID
+        sync: false # leave blank to turn Google sign-in off
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false # leave blank while the web app runs locally (defaults to WEB_ORIGIN + /api/auth/google/callback)
