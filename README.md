@@ -90,10 +90,10 @@ Set these in your platform's secret store, never in the image:
 | `MONGODB_URI` | Atlas connection string. Allow the server's outbound IP in Atlas **Network Access**. |
 | `MONGODB_DB` | `queueless`, or a separate database per environment |
 | `JWT_SECRET` | Required. At least 32 random characters, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
-| `WEB_ORIGIN` | The web app's exact origin, e.g. `https://queueless.example.com` (CORS and redirects) |
+| `WEB_ORIGIN` | The web app's origin, or several comma-separated (e.g. `https://queueless-fe.onrender.com,http://localhost:5173`). All pass CORS; Google sign-in returns people to the one they started from (by `Referer`), else the first. |
 | `TRUST_PROXY` | Number of proxies in front of the API (usually `1` behind a load balancer), so login rate limiting sees the visitor's IP |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Leave unset to hide Google sign-in. |
-| `GOOGLE_REDIRECT_URI` | The public callback URL, also registered in Google Cloud Console (see below) |
+| `GOOGLE_REDIRECT_URI` | This API's public callback, e.g. `https://queueless-be.onrender.com/api/auth/google/callback`. Sign-ins from a `localhost` web app use `http://localhost:5173/api/auth/google/callback` (through the dev proxy) instead. Register both in Google Cloud Console. |
 | `SEED_IF_EMPTY` | Leave unset: it defaults to `false` in production. Setting it to `true` there requires a non-default `DEMO_PASSWORD`, because the demo accounts would otherwise be a public backdoor. |
 
 Never run `npm run seed` against a production database: it deletes everything first.
@@ -109,9 +109,9 @@ Never run `npm run seed` against a production database: it deletes everything fi
    | Variable | Now (web app running locally) | Later (web app deployed) |
    |---|---|---|
    | `MONGODB_URI` | Atlas connection string | same |
-   | `WEB_ORIGIN` | `http://localhost:5173` | the web app's URL |
+   | `WEB_ORIGIN` | `http://localhost:5173` | the web app's URL, plus `,http://localhost:5173` to keep local development working |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | your Google OAuth client | same |
-   | `GOOGLE_REDIRECT_URI` | blank (becomes `http://localhost:5173/api/auth/google/callback`) | the public callback URL, also registered in Google |
+   | `GOOGLE_REDIRECT_URI` | blank | `https://<this service>/api/auth/google/callback`, also registered in Google |
 
 4. **Atlas access:** in the service → **Connect → Outbound**, copy the outbound IP ranges and add each one in Atlas → Network Access. Until then the deploy fails its health check with a MongoDB connection error in the logs.
 5. Point the local web app at it: in the web app, create `.env.local` with `API_PROXY_TARGET=https://<service>.onrender.com` and restart `npm run dev`. The browser keeps talking to `localhost:5173`, so sign-in cookies and Google sign-in work as in development.

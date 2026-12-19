@@ -9,7 +9,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { config } from '../../config.ts'
+import { config, googleRedirectUriFor } from '../../config.ts'
 import { HttpError } from '../../lib/http.ts'
 import { OAuthAttempt, User } from './auth.models.ts'
 
@@ -21,19 +21,25 @@ const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2
 const random = () => randomBytes(32).toString('base64url')
 const s256 = (v: string) => createHash('sha256').update(v).digest('base64url')
 
-/** Step 1. Returns the attempt id (for the Lax cookie) and the URL to send the browser to. */
-export async function begin(next: string) {
+/**
+ * Step 1. webOrigin is the web app address the person came from (one of
+ * WEB_ORIGIN). Returns the attempt id (for the Lax cookie) and the URL to send
+ * the browser to.
+ */
+export async function begin(next: string, webOrigin: string) {
   const attempt = await OAuthAttempt.create({
     _id: random(),
     state: random(),
     codeVerifier: random(),
     nonce: random(),
     next,
+    webOrigin,
+    redirectUri: googleRedirectUriFor(webOrigin),
   })
   const url = new URL(AUTH_URL)
   url.search = new URLSearchParams({
     client_id: config.GOOGLE_CLIENT_ID!,
-    redirect_uri: config.GOOGLE_REDIRECT_URI,
+    redirect_uri: attempt.redirectUri,
     response_type: 'code',
     scope: 'openid email profile',
     state: attempt.state,
@@ -45,11 +51,31 @@ export async function begin(next: string) {
   return { attemptId: attempt._id, url: url.toString() }
 }
 
-/** Step 2. Returns the signed-in user and where to send them in the web app. */
+/**
+ * Step 2. Returns the signed-in user and where to send them in the web app.
+ * Errors carry webOrigin when known, so the person goes back to the right site.
+ */
 export async function complete(attemptId: string | undefined, query: { code?: string; state?: string; error?: string }) {
   // Single use: deleting it as we read it means a replayed callback finds nothing
   const attempt = attemptId ? await OAuthAttempt.findByIdAndDelete(attemptId) : null
   if (!attempt) throw new HttpError(400, 'The sign-in took too long or was already used. Please try again.')
+  try {
+    return await finish(attempt, query)
+  } catch (e) {
+    throw Object.assign(e as Error, { webOrigin: attempt.webOrigin })
+  }
+}
+
+interface Attempt {
+  state: string
+  codeVerifier: string
+  nonce: string
+  next: string
+  webOrigin: string
+  redirectUri: string
+}
+
+async function finish(attempt: Attempt, query: { code?: string; state?: string; error?: string }) {
   if (query.error) throw new HttpError(400, 'Google sign-in was cancelled.')
   if (!query.code || !query.state || query.state !== attempt.state) {
     throw new HttpError(400, 'Google sign-in could not be verified. Please try again.')
@@ -63,7 +89,7 @@ export async function complete(attemptId: string | undefined, query: { code?: st
       code: query.code,
       client_id: config.GOOGLE_CLIENT_ID!,
       client_secret: config.GOOGLE_CLIENT_SECRET!,
-      redirect_uri: config.GOOGLE_REDIRECT_URI,
+      redirect_uri: attempt.redirectUri,
       grant_type: 'authorization_code',
       code_verifier: attempt.codeVerifier,
     }),
@@ -99,5 +125,5 @@ export async function complete(attemptId: string | undefined, query: { code?: st
     }
     user = await User.create({ email, name: claims.name?.trim() || email.split('@')[0], googleSub: claims.sub })
   }
-  return { user, next: attempt.next }
+  return { user, next: attempt.next, webOrigin: attempt.webOrigin }
 }

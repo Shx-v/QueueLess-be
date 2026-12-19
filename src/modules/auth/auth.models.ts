@@ -63,6 +63,9 @@ const oauthAttemptSchema = new Schema({
   codeVerifier: { type: String, required: true },
   nonce: { type: String, required: true },
   next: { type: String, required: true },
+  /** The web app address the sign-in started from, and the callback URL sent to Google */
+  webOrigin: { type: String, required: true },
+  redirectUri: { type: String, required: true },
   createdAt: { type: Date, default: () => new Date(), expires: 600 },
 })
 export const OAuthAttempt = mongoose.model('OAuthAttempt', oauthAttemptSchema)

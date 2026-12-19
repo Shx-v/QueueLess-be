@@ -14,7 +14,7 @@ export function createApp() {
   app.disable('x-powered-by')
   if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY)
   app.use(helmet())
-  app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }))
+  app.use(cors({ origin: config.WEB_ORIGINS, credentials: true }))
   app.use(express.json({ limit: '100kb' }))
   app.use(cookieParser())
   app.use(
